@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Selector de Ubicación</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-gray-100 min-h-screen flex items-start justify-center p-4">
+    <div class="bg-white rounded-lg shadow-md p-8 w-full max-w-md">
+        <h1 class="text-2xl font-bold text-center mb-6 text-blue-600">Selector de Ubicación</h1>
+        
+        <div class="space-y-6">
+            <!-- Selector de países -->
+            <div>
+                <label for="country" class="block text-sm font-medium text-gray-700 mb-2">País:</label>
+                <select id="country" class="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500">
+                    <option value="">Selecciona un país</option>
+                </select>
+            </div>
+            
+            <!-- Selector de regiones -->
+            <div>
+                <label for="region" class="block text-sm font-medium text-gray-700 mb-2">Región:</label>
+                <select id="region" class="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500" disabled>
+                    <option value="">Primero selecciona un país</option>
+                </select>
+            </div>
+            
+            <!-- Selector de ciudades -->
+            <div>
+                <label for="city" class="block text-sm font-medium text-gray-700 mb-2">Ciudad:</label>
+                <select id="city" class="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500" disabled>
+                    <option value="">Primero selecciona una región</option>
+                </select>
+            </div>
+            
+            <!-- Información seleccionada -->
+            <div id="selectedInfo" class="mt-6 p-4 bg-blue-50 rounded-md hidden">
+                <h2 class="font-semibold text-blue-700">Selección actual:</h2>
+                <p id="selectedCountry" class="mt-2">País: <span></span></p>
+                <p id="selectedRegion" class="mt-1">Región: <span></span></p>
+                <p id="selectedCity" class="mt-1">Ciudad: <span></span></p>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            // Referencias a elementos DOM
+            const countrySelect = document.getElementById('country');
+            const regionSelect = document.getElementById('region');
+            const citySelect = document.getElementById('city');
+            const selectedInfo = document.getElementById('selectedInfo');
+            const selectedCountrySpan = document.querySelector('#selectedCountry span');
+            const selectedRegionSpan = document.querySelector('#selectedRegion span');
+            const selectedCitySpan = document.querySelector('#selectedCity span');
+            
+            // Cargar países al iniciar
+            fetch('./server/get_countries.php')
+                .then(response => {
+                    if (!response.ok) {
+                        throw new Error('Error en la respuesta del servidor');
+                    }
+                    return response.json();
+                })
+                .then(data => {
+                    if (data && data.length > 0) {
+                        let options = '<option value="">Selecciona un país</option>';
+                        data.forEach(country => {
+                            options += `<option value="${country.id}">${country.name}</option>`;
+                        });
+                        countrySelect.innerHTML = options;
+                    }
+                })
+                .catch(error => {
+                    console.error('Error al cargar países:', error);
+                    alert('Error al cargar los países. Por favor, intenta nuevamente.');
+                });
+
+            // Evento de cambio en el selector de países
+            countrySelect.addEventListener('change', function() {
+                const countryId = this.value;
+                
+                // Restablecer los selectores dependientes
+                regionSelect.innerHTML = '<option value="">Selecciona una región</option>';
+                citySelect.innerHTML = '<option value="">Primero selecciona una región</option>';
+                
+                // Ocultar el panel de información
+                selectedInfo.classList.add('hidden');
+                
+                // Deshabilitar selector de ciudades
+                citySelect.disabled = true;
+                
+                if (countryId) {
+                    // Habilitar el selector de regiones
+                    regionSelect.disabled = false;
+                    
+                    // Cargar las regiones del país seleccionado
+                    fetch(`./server/get_regions.php?country_id=${countryId}`)
+                        .then(response => {
+                            if (!response.ok) {
+                                throw new Error('Error en la respuesta del servidor');
+                            }
+                            return response.json();
+                        })
+                        .then(data => {
+                            if (data && data.length > 0) {
+                                let options = '<option value="">Selecciona una región</option>';
+                                data.forEach(region => {
+                                    options += `<option value="${region.id}">${region.name}</option>`;
+                                });
+                                regionSelect.innerHTML = options;
+                                
+                                // Guardar el nombre del país pero no mostrar el panel todavía
+                                selectedCountrySpan.textContent = countrySelect.options[countrySelect.selectedIndex].text;
+                                selectedRegionSpan.textContent = '';
+                                selectedCitySpan.textContent = '';
+                            }
+                        })
+                        .catch(error => {
+                            console.error('Error al cargar regiones:', error);
+                            alert('Error al cargar las regiones. Por favor, intenta nuevamente.');
+                        });
+                } else {
+                    // Si no hay país seleccionado, deshabilitar el selector de regiones
+                    regionSelect.disabled = true;
+                }
+            });
+
+            // Evento de cambio en el selector de regiones
+            regionSelect.addEventListener('change', function() {
+                const regionId = this.value;
+                
+                // Restablecer el selector de ciudades
+                citySelect.innerHTML = '<option value="">Selecciona una ciudad</option>';
+                
+                // Ocultar el panel de información
+                selectedInfo.classList.add('hidden');
+                
+                if (regionId) {
+                    // Habilitar el selector de ciudades
+                    citySelect.disabled = false;
+                    
+                    // Cargar las ciudades de la región seleccionada
+                    fetch(`./server/get_cities.php?region_id=${regionId}`)
+                        .then(response => {
+                            if (!response.ok) {
+                                throw new Error('Error en la respuesta del servidor');
+                            }
+                            return response.json();
+                        })
+                        .then(data => {
+                            if (data && data.length > 0) {
+                                let options = '<option value="">Selecciona una ciudad</option>';
+                                data.forEach(city => {
+                                    options += `<option value="${city.id}">${city.name}</option>`;
+                                });
+                                citySelect.innerHTML = options;
+                                
+                                // Guardar el nombre de la región pero no mostrar el panel todavía
+                                selectedRegionSpan.textContent = regionSelect.options[regionSelect.selectedIndex].text;
+                                selectedCitySpan.textContent = '';
+                            }
+                        })
+                        .catch(error => {
+                            console.error('Error al cargar ciudades:', error);
+                            alert('Error al cargar las ciudades. Por favor, intenta nuevamente.');
+                        });
+                } else {
+                    // Si no hay región seleccionada, deshabilitar el selector de ciudades
+                    citySelect.disabled = true;
+                }
+            });
+
+            // Evento de cambio en el selector de ciudades
+            citySelect.addEventListener('change', function() {
+                if (this.value) {
+                    // Guardar el nombre de la ciudad
+                    selectedCitySpan.textContent = citySelect.options[citySelect.selectedIndex].text;
+                    
+                    // Mostrar el panel solo cuando los tres niveles están seleccionados
+                    selectedInfo.classList.remove('hidden');
+                } else {
+                    // Si no hay ciudad seleccionada, ocultar el panel
+                    selectedCitySpan.textContent = '';
+                    selectedInfo.classList.add('hidden');
+                }
+            });
+        });
+    </script>
+</body>
+</html>
